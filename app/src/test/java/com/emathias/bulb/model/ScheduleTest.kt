@@ -251,4 +251,16 @@ class ScheduleTest {
         )
         assertNull(sameDays.rescheduledAt)
     }
+
+    @Test
+    fun ruleWithNoDates_isDetectedAndDoesNotThrow() {
+        // Monday start, Fridays only, ending that Wednesday: no dates at all.
+        val start = ZonedDateTime.of(2026, 12, 21, 0, 0, 0, 0, zone)
+        val empty = Schedule(start, "FREQ=WEEKLY;BYDAY=FR;UNTIL=20261224T045959Z")
+        assertFalse(empty.hasOccurrences)
+        assertEquals(start.toInstant(), empty.firstOccurrence)
+
+        assertTrue(Schedule(start, "FREQ=WEEKLY;BYDAY=FR").hasOccurrences)
+        assertTrue(Schedule(start).hasOccurrences)
+    }
 }

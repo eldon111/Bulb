@@ -54,6 +54,7 @@ import com.emathias.bulb.db.entities.ScheduledItem
 import com.emathias.bulb.model.MonthlyMode
 import com.emathias.bulb.model.RepeatUnit
 import com.emathias.bulb.model.Repetition
+import com.emathias.bulb.model.Schedule
 import com.emathias.bulb.ui.scheduleditem.ScheduledItemEvent.HideEditDialog
 import com.emathias.bulb.ui.scheduleditem.ScheduledItemEvent
 import com.emathias.bulb.ui.scheduleditem.ScheduledItemEvent.CreateItem
@@ -122,7 +123,7 @@ fun ScheduledItemCreationDialog(
     val endDateChanged = selectedEndDate != initialEndDate
     val endValid = selectedEndDate?.isBefore(startDate) != true &&
         (!endDateChanged || selectedEndDate == null || selectedEndDate.isAfter(LocalDate.now()))
-    val canSubmit = title.isNotBlank() &&
+    val canSubmitFields = title.isNotBlank() &&
         (!editingRepeat || (intervalValid && monthDaysValid)) && endValid
     val dismissEvent = if (isEditing) HideEditDialog else HideAddDialog
 
@@ -145,6 +146,17 @@ fun ScheduledItemCreationDialog(
     val repeatChanged = remember(scheduledItem, editingRepeat, repetition) {
         scheduledItem != null && editingRepeat &&
             !scheduledItem.schedule.withRepetition(repetition).repeatsSameAs(scheduledItem.schedule)
+    }
+    // A repeat that ends before its first matching date has no dates at all; don't save it.
+    val hasDates = remember(scheduledItem, startDate, repetition, repeatChanged, editingRepeat) {
+        when {
+            repetition.endDate == null && editingRepeat -> true
+            scheduledItem == null ->
+                Schedule(startDate.atStartOfDay(itemZone), repetition.toRrule(startDate, itemZone))
+                    .hasOccurrences
+            repeatChanged -> scheduledItem.schedule.withRepetition(repetition).hasOccurrences
+            else -> scheduledItem.schedule.withEndDate(endDate).hasOccurrences
+        }
     }
     val endDateDefault = (if (isEditing) maxOf(startDate, LocalDate.now()) else startDate)
         .plusMonths(1)
@@ -252,11 +264,12 @@ fun ScheduledItemCreationDialog(
                         DateField(
                             "End date",
                             it,
-                            isError = !endValid,
+                            isError = !endValid || !hasDates,
                             errorText = when {
                                 it.isBefore(startDate) -> " (before start)"
                                 endDateChanged && !it.isAfter(LocalDate.now()) ->
                                     " (must be in the future)"
+                                !hasDates -> " (no repeat dates before this)"
                                 else -> null
                             },
                             onPick = { d -> endDate = d },
@@ -280,7 +293,7 @@ fun ScheduledItemCreationDialog(
                             onEvent(CreateItem(title, description, startDate, repetition))
                         }
                     },
-                    enabled = canSubmit,
+                    enabled = canSubmitFields && hasDates,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
                     Text(if (isEditing) "Save" else "Create")
