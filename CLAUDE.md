@@ -31,7 +31,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./gradlew :app:test
 
 # Run single test class
-./gradlew :app:testDebugUnitTest --tests "com.emathias.periodic.service.ScheduledItemProcessorTest"
+./gradlew :app:testDebugUnitTest --tests "com.emathias.bulb.service.ScheduledItemProcessorTest"
 ```
 
 ## Project Setup Requirements
@@ -52,7 +52,7 @@ See `AWS_SECURITY_SETUP.md` for detailed security configuration.
 
 ## Architecture Overview
 
-**Periodic** is an AI-enhanced task scheduling Android app with the following key components:
+**Bulb** is an AI-enhanced task scheduling Android app with the following key components:
 
 ### Core Architecture Patterns
 - **Dependency Injection**: Hilt for all components

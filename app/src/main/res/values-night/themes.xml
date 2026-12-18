@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Periodic" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Bulb" parent="android:Theme.Material.NoActionBar">
         <!-- Status bar color -->
         <item name="android:statusBarColor">@android:color/transparent</item>
         <!-- Dark status bar content (light icons/text) -->

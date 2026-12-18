@@ -9,11 +9,11 @@ plugins {
 }
 
 android {
-    namespace = "com.emathias.periodic"
+    namespace = "com.emathias.bulb"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.emathias.periodic"
+        applicationId = "com.emathias.bulb"
         minSdk = 27
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 0 } ?: 1

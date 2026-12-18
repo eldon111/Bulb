@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Periodic"
+rootProject.name = "Bulb"
 include(":app")
