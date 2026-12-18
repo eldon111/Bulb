@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Periodic</string>
+    <string name="app_name">Bulb</string>
     <string name="widget_label">To-Do List</string>
     <string name="widget_description">Open to-do items, with a quick add button</string>
 </resources>

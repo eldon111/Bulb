@@ -7,7 +7,7 @@ higher, so testers can update without uninstalling.
 ## Create the keystore and GitHub secrets
 
 ```bash
-keytool -genkeypair -v -keystore release.keystore -alias periodic \
+keytool -genkeypair -v -keystore release.keystore -alias bulb \
   -keyalg RSA -keysize 2048 -validity 10000
 base64 -w0 release.keystore   # macOS: base64 -i release.keystore
 ```
@@ -22,7 +22,7 @@ Add repository secrets (Settings > Secrets and variables > Actions > New reposit
 
 - `ANDROID_KEYSTORE_BASE64` – contents of `keystore.b64`
 - `ANDROID_KEYSTORE_PASSWORD` – keystore password
-- `ANDROID_KEY_ALIAS` – e.g. `periodic`
+- `ANDROID_KEY_ALIAS` – e.g. `bulb`
 - `ANDROID_KEY_PASSWORD` – key password
 
 Or with the GitHub CLI:
@@ -37,7 +37,7 @@ gh secret set ANDROID_KEY_PASSWORD
 Then delete `keystore.b64`, never commit the keystore, and back up the keystore and
 passwords in a password manager. Losing them means testers must uninstall once.
 
-Verify: run the "Build APK" workflow twice, download `periodic-release-apk`, install
+Verify: run the "Build APK" workflow twice, download `bulb-release-apk`, install
 the first (uninstall any old debug build once), then install the second over it.
 Pull requests from forks don't receive secrets, so their release build will fail
 with "Release signing is not configured".

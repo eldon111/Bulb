@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Periodic" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Bulb" parent="android:Theme.Material.Light.NoActionBar">
         <!-- Status bar color -->
         <item name="android:statusBarColor">@android:color/transparent</item>
         <!-- Light status bar content (dark icons/text) -->
@@ -12,7 +12,7 @@
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 
-    <style name="Theme.Periodic.Translucent">
+    <style name="Theme.Bulb.Translucent">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
