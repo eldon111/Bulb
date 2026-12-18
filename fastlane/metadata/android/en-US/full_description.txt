@@ -1,0 +1,15 @@
+Bulb is a simple reminder app for things that come around again: watering the plants, changing the furnace filter, paying a quarterly bill.
+
+Set up a scheduled item once, with how often it repeats. When it comes due, Bulb adds it to your to-do list, and it stays there until you check it off. If you fall behind, Bulb won't pile up duplicates: an item only gets a new to-do once the last one is done.
+
+<b>Features</b>
+<ul>
+<li>Repeat every so many days, weeks, months or years: on chosen weekdays, the 2nd Tuesday, the last day of the month, or several days of the month</li>
+<li>One-off to-dos alongside the recurring ones</li>
+<li>One daily summary notification of open and overdue to-dos, at a time you choose</li>
+<li>Home screen widget with your open to-dos and a quick add button</li>
+<li>Edit or delete scheduled items at any time</li>
+</ul>
+
+<b>Private by design</b>
+Your data is stored on your device, and Bulb itself never sends it anywhere: no accounts, no ads, no tracking, and no internet access.

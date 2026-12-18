@@ -16,8 +16,10 @@ android {
         applicationId = "com.emathias.bulb"
         minSdk = 27
         targetSdk = 35
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 0 } ?: 1
-        versionName = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() } ?: "0.1.0"
+        // Bump both for every release, and tag the release commit v<versionName>.
+        // F-Droid reads these values from source to build and detect updates.
+        versionCode = 200
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -32,18 +34,23 @@ android {
         buildConfigField("String", "ENVIRONMENT", "\"$environment\"")
     }
 
+    // Release signing is configured only when the keystore env vars are set (CI).
+    // Without them, assembleRelease produces an unsigned APK, which is what F-Droid expects.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
     signingConfigs {
-        create("release") {
-            System.getenv("ANDROID_KEYSTORE_PATH")?.let { storeFile = file(it) }
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -124,8 +131,9 @@ dependencies {
     debugImplementation(libs.androidx.ui.test.manifest)
 }
 
+// On GitHub Actions, fail fast if release signing secrets are missing.
 gradle.taskGraph.whenReady {
-    if (allTasks.any { it.project == project && it.name.contains("Release") && it.name.startsWith("assemble", ignoreCase = true) || it.project == project && it.name.contains("Release") && it.name.startsWith("package") }) {
+    if (System.getenv("GITHUB_ACTIONS") == "true" && allTasks.any { it.project == project && it.name.contains("Release") && it.name.startsWith("assemble", ignoreCase = true) || it.project == project && it.name.contains("Release") && it.name.startsWith("package") }) {
         val required = listOf(
             "ANDROID_KEYSTORE_PATH",
             "ANDROID_KEYSTORE_PASSWORD",

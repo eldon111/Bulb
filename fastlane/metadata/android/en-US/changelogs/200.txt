@@ -1,0 +1,7 @@
+First F-Droid release.
+
+* Recurring scheduled items that create to-dos when due
+* One-off to-dos
+* Daily summary notification at a time you choose
+* Home screen to-do widget with quick add
+* Several days of the month for monthly repeats
