@@ -1,2 +1,12 @@
 # Auto detect text files and perform LF normalization
 *        text eol=lf
+# Binary files: never convert line endings
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.jar binary
+*.jks binary
+*.keystore binary

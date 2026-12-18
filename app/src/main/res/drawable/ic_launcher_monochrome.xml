@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bulb themed icon (Android 13+): one-colour outline; the system tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
+        <path
+            android:pathData="M54,30 C58,37 71,44 71,57 C71,66 64,70 54,70 C44,70 37,66 37,57 C37,44 50,37 54,30 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M50,68 V58 q2,-5 4,0 q2,-5 4,0 V68"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M54,31 C54,26 56,23 59.5,21"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M57,24.5 C60.5,18.5 66.5,19 68,20.5 C67,25.5 61.5,28 57,24.5 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M47.5,68.5 H60.5 A2.5,2.5 0 0,1 63,71 V74 A2.5,2.5 0 0,1 60.5,76.5 H47.5 A2.5,2.5 0 0,1 45,74 V71 A2.5,2.5 0 0,1 47.5,68.5 Z" />
+        <path
+            android:pathData="M54,76.5 C54,80 55,83 54,87 M51,76.5 C50,80 47,83 45,86 M57,76.5 C58,80 61,83 63,86 M48,76 C45,78 41,80 38,81 M60,76 C63,78 67,80 70,81"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
