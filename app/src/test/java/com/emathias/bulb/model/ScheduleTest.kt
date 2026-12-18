@@ -232,6 +232,8 @@ class ScheduleTest {
         assertFalse(s("FREQ=MONTHLY").repeatsSameAs(s("FREQ=MONTHLY;INTERVAL=2")))
         assertFalse(s(null).repeatsSameAs(s("FREQ=DAILY")))
         assertTrue(s(null).repeatsSameAs(s(null)))
+        assertFalse(s("FREQ=WEEKLY").repeatsSameAs(s("FREQ=WEEKLY;COUNT=400")))
+        assertTrue(s("FREQ=WEEKLY;COUNT=5").repeatsSameAs(s("COUNT=5;FREQ=WEEKLY;BYDAY=MO")))
     }
 
     @Test

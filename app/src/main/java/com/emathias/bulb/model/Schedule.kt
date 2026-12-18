@@ -79,6 +79,8 @@ data class Schedule(
         val theirs = other.repeatRule
         if (ours == theirs) return true
         if (ours == null || theirs == null) return false
+        // A sampled prefix can't tell a COUNT limit from no limit, so compare it directly.
+        if (ours.partValue("COUNT") != theirs.partValue("COUNT")) return false
         val a = parseRule(ours)?.iterator(start.toLibDateTime()) ?: return false
         val b = parseRule(theirs)?.iterator(other.start.toLibDateTime()) ?: return false
         repeat(sample) {
@@ -179,6 +181,11 @@ data class Schedule(
 
     }
 }
+
+private fun String.partValue(name: String): String? = split(';')
+    .map { it.split('=', limit = 2) }
+    .firstOrNull { it.size == 2 && it[0].trim().equals(name, ignoreCase = true) }
+    ?.get(1)?.trim()
 
 private fun ZonedDateTime.toLibDateTime() = DateTime(
     TimeZone.getTimeZone(zone),
