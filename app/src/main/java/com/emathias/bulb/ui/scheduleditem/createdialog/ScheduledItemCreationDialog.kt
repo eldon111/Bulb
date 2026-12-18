@@ -140,8 +140,12 @@ fun ScheduledItemCreationDialog(
         },
         endDate = endDate,
     )
-    val repeatChanged = isEditing && editingRepeat &&
-        repetition.copy(endDate = null) != initialRepetition?.copy(endDate = null)
+    // Compared by the dates each rule produces, so an equivalent choice (such as specific day 15
+    // instead of "on day 15") isn't treated as a new repeat.
+    val repeatChanged = remember(scheduledItem, editingRepeat, repetition) {
+        scheduledItem != null && editingRepeat &&
+            !scheduledItem.schedule.withRepetition(repetition).repeatsSameAs(scheduledItem.schedule)
+    }
     val endDateDefault = (if (isEditing) maxOf(startDate, LocalDate.now()) else startDate)
         .plusMonths(1)
 
@@ -404,7 +408,7 @@ private fun RepeatEditor(
                 OutlinedTextField(
                     value = monthDaysText,
                     onValueChange = {
-                        onMonthDaysTextChange(it.filter { c -> c.isDigit() || c in ",- lasLAS" })
+                        onMonthDaysTextChange(it.filter { c -> c.isDigit() || c in ",- lastLAST" })
                     },
                     singleLine = true,
                     isError = !monthDaysValid,

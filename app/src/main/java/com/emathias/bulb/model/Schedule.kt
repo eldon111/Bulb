@@ -69,6 +69,28 @@ data class Schedule(
             ?.joinToString(";")
 
     /**
+     * Whether this schedule repeats on the same dates as [other], ignoring when either ends.
+     * Rules written differently can match ("weekly" from a Monday and "weekly on Monday"), so
+     * when the text differs the first [sample] occurrences of each are compared.
+     */
+    fun repeatsSameAs(other: Schedule, sample: Int = 400): Boolean {
+        if (start.toInstant() != other.start.toInstant()) return false
+        val ours = repeatRule
+        val theirs = other.repeatRule
+        if (ours == theirs) return true
+        if (ours == null || theirs == null) return false
+        val a = parseRule(ours)?.iterator(start.toLibDateTime()) ?: return false
+        val b = parseRule(theirs)?.iterator(other.start.toLibDateTime()) ?: return false
+        repeat(sample) {
+            val aHasNext = a.hasNext()
+            if (aHasNext != b.hasNext()) return false
+            if (!aHasNext) return true
+            if (a.nextMillis() != b.nextMillis()) return false
+        }
+        return true
+    }
+
+    /**
      * Returns this schedule repeating as [repetition] (including its end date), anchored to the
      * same start date, so "day of month" and "nth weekday" choices still refer to the start.
      */

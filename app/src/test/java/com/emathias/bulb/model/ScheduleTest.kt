@@ -218,4 +218,35 @@ class ScheduleTest {
         assertEquals(now, nowRepeats.rescheduledAt)
         assertTrue(nowRepeats.repeats)
     }
+
+    @Test
+    fun repeatsSameAs_comparesDatesNotRuleText() {
+        // Jan 15 2024 is a Monday.
+        val start = ZonedDateTime.of(2024, 1, 15, 0, 0, 0, 0, zone)
+        fun s(rule: String?) = Schedule(start, rule)
+
+        assertTrue(s("FREQ=WEEKLY").repeatsSameAs(s("FREQ=WEEKLY;BYDAY=MO")))
+        assertTrue(s("FREQ=MONTHLY").repeatsSameAs(s("FREQ=MONTHLY;BYMONTHDAY=15")))
+        assertTrue(s("FREQ=DAILY").repeatsSameAs(s("FREQ=DAILY;UNTIL=20250101T000000Z")))
+        assertFalse(s("FREQ=WEEKLY").repeatsSameAs(s("FREQ=WEEKLY;BYDAY=TU")))
+        assertFalse(s("FREQ=MONTHLY").repeatsSameAs(s("FREQ=MONTHLY;INTERVAL=2")))
+        assertFalse(s(null).repeatsSameAs(s("FREQ=DAILY")))
+        assertTrue(s(null).repeatsSameAs(s(null)))
+    }
+
+    @Test
+    fun editingToAnEquivalentRepeatKeepsRescheduledAt() {
+        val now = Instant.parse("2026-12-18T20:00:00Z")
+        val item = ScheduledItem(
+            title = "Trash",
+            description = "",
+            // Monday start, plain weekly rule.
+            schedule = Schedule(ZonedDateTime.of(2024, 1, 15, 0, 0, 0, 0, zone), "FREQ=WEEKLY"),
+        )
+        val sameDays = item.edited(
+            "Trash", "", null,
+            Repetition(RepeatUnit.WEEK, weekdays = setOf(java.time.DayOfWeek.MONDAY)), now,
+        )
+        assertNull(sameDays.rescheduledAt)
+    }
 }

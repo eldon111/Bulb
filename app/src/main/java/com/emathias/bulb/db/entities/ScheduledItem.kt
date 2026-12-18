@@ -47,7 +47,7 @@ data class ScheduledItem(
     ): ScheduledItem {
         val newSchedule = repetition?.let { schedule.withRepetition(it) }
             ?: schedule.withEndDate(endDate)
-        val repeatChanged = newSchedule.repeatRule != schedule.repeatRule
+        val repeatChanged = !newSchedule.repeatsSameAs(schedule)
         return copy(
             title = title,
             description = description,
