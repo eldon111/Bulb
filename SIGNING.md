@@ -42,15 +42,19 @@ the first (uninstall any old debug build once), then install the second over it.
 Pull requests from forks don't receive secrets, so their release build will fail
 with "Release signing is not configured".
 
-## versionCode
+## versionCode and versionName
 
-CI uses `GITHUB_RUN_NUMBER` (increases every run). Local builds default to `1`.
+Both are set in `app/build.gradle.kts` and are the same for CI, local and F-Droid
+builds. The scheme is `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`
+(0.2.0 is 200). CI builds between releases share the current versionCode, so they
+reinstall over each other but don't count as an upgrade.
 
 ## Local release build
 
-Export `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-`ANDROID_KEY_PASSWORD`, then run `./gradlew assembleRelease`. Missing variables
-fail the build with a message listing them.
+Without signing variables, `./gradlew assembleRelease` builds an unsigned APK
+(this is what F-Droid does). To sign locally, export `ANDROID_KEYSTORE_PATH`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` first.
+On GitHub Actions, missing signing secrets fail the build with a message listing them.
 
 ## Troubleshooting
 
@@ -62,13 +66,17 @@ fail the build with a message listing them.
 
 ## Releasing (semantic versions)
 
-Releases follow [SemVer](https://semver.org). Push a tag `vMAJOR.MINOR.PATCH`
-(pre-releases like `v0.2.0-rc.1` are marked as such):
+Releases follow [SemVer](https://semver.org). For each release:
+
+1. Bump `versionName` and `versionCode` in `app/build.gradle.kts`.
+2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (shown on F-Droid).
+3. Merge to `main`, then tag that commit `v<versionName>`
+   (pre-releases like `v0.3.0-rc.1` are marked as such):
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
-CI sets `versionName` from the tag (`0.1.0`), uses the run number as
-`versionCode`, and publishes a GitHub Release with the signed APK and
-auto-generated notes.
+CI publishes a GitHub Release with the signed APK and auto-generated notes.
+F-Droid finds the new tag, reads the versions from source and builds it.
+The tag must match `versionName`, or F-Droid won't pick up the release.

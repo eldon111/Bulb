@@ -12,4 +12,4 @@ Set up a scheduled item once, with how often it repeats. When it comes due, Bulb
 </ul>
 
 <b>Private by design</b>
-Everything is stored locally on your device. Bulb has no accounts, no ads, no tracking, and does not use the internet.
+Your data is stored on your device, and Bulb itself never sends it anywhere: no accounts, no ads, no tracking, and no internet access.
