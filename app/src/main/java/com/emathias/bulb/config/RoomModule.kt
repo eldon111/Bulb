@@ -6,6 +6,7 @@ import com.emathias.bulb.db.dao.AppDatabase
 import com.emathias.bulb.db.dao.MIGRATION_8_9
 import com.emathias.bulb.db.dao.MIGRATION_9_10
 import com.emathias.bulb.db.dao.MIGRATION_10_11
+import com.emathias.bulb.db.dao.MIGRATION_11_12
 import com.emathias.bulb.db.dao.ScheduledItemDao
 import com.emathias.bulb.db.dao.ScheduledItemHistoryDao
 import com.emathias.bulb.db.dao.ScheduledItemProcessHistoryDao
@@ -31,7 +32,7 @@ class RoomModule {
                 AppDatabase::class.java,
                 "todolist.db"
             )
-            .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+            .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
             .build()
     }
 

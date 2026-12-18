@@ -62,6 +62,19 @@ data class Schedule(
         return null
     }
 
+    /** The rule without its end (UNTIL): tells a change of repeat apart from a change of end date. */
+    val repeatRule: String?
+        get() = rrule?.split(';')
+            ?.filterNot { it.substringBefore('=').trim().equals("UNTIL", ignoreCase = true) }
+            ?.joinToString(";")
+
+    /**
+     * Returns this schedule repeating as [repetition] (including its end date), anchored to the
+     * same start date, so "day of month" and "nth weekday" choices still refer to the start.
+     */
+    fun withRepetition(repetition: Repetition): Schedule =
+        copy(rrule = repetition.toRrule(start.toLocalDate(), start.zone))
+
     fun serialize(): String = buildString {
         append("DTSTART;TZID=").append(start.zone.id).append(':')
         append(start.toLocalDateTime().format(LOCAL_FORMAT))

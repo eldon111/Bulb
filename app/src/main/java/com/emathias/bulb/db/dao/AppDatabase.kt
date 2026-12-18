@@ -18,7 +18,7 @@ import com.emathias.bulb.db.entities.TodoItem
         ScheduledItemHistory::class,
         ScheduledItemProcessHistory::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 //    autoMigrations = [AutoMigration(from = 1, to = 2)]
 )

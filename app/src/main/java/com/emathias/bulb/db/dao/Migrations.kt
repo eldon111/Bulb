@@ -32,6 +32,13 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+/** ScheduledItem.rescheduledAt records when an item's repeat rule was last edited. */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `ScheduledItem` ADD COLUMN `rescheduledAt` INTEGER")
+    }
+}
+
 /** TodoItem.scheduledItemId becomes nullable so one-off to-dos can exist without a scheduled item. */
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {

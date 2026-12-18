@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -187,5 +188,34 @@ class ScheduleTest {
             "Every year on January 1",
             d("FREQ=YEARLY;RSCALE=GREGORIAN;SKIP=OMIT")
         )
+    }
+
+    @Test
+    fun editingRepeatSetsRescheduledAtOnlyWhenTheRuleChanges() {
+        val now = Instant.parse("2026-12-18T20:00:00Z")
+        val item = ScheduledItem(
+            title = "Filter",
+            description = "",
+            schedule = Schedule(ZonedDateTime.of(2026, 1, 15, 0, 0, 0, 0, zone), "FREQ=MONTHLY;BYMONTHDAY=15"),
+        )
+
+        val endOnly = item.edited("Filter", "", LocalDate.of(2027, 6, 1), null, now)
+        assertNull(endOnly.rescheduledAt)
+        assertEquals("FREQ=MONTHLY;BYMONTHDAY=15", endOnly.schedule.repeatRule)
+        assertNotNull(endOnly.expiration)
+
+        val sameRule = item.edited("Filter", "", null, Repetition(RepeatUnit.MONTH), now)
+        assertNull(sameRule.rescheduledAt)
+
+        val changed = item.edited("Filter", "", null, Repetition(RepeatUnit.MONTH, 3), now)
+        assertEquals(now, changed.rescheduledAt)
+        // Still anchored to the original start date: day 15, every 3 months.
+        assertEquals("FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=15", changed.schedule.rrule)
+        assertEquals(item.schedule.start, changed.schedule.start)
+
+        val oneTime = item.copy(schedule = Schedule(item.schedule.start))
+        val nowRepeats = oneTime.edited("Filter", "", null, Repetition(RepeatUnit.WEEK), now)
+        assertEquals(now, nowRepeats.rescheduledAt)
+        assertTrue(nowRepeats.repeats)
     }
 }

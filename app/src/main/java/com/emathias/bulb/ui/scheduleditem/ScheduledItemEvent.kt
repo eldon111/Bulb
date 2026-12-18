@@ -22,6 +22,8 @@ sealed interface ScheduledItemEvent {
         val title: String,
         val description: String,
         val endDate: LocalDate?,
+        /** The new repeat, or null to keep the current rule and only apply [endDate]. */
+        val repetition: Repetition? = null,
     ) : ScheduledItemEvent
 
     data class ShowDeleteConfirmation(val scheduledItem: ScheduledItem) : ScheduledItemEvent
