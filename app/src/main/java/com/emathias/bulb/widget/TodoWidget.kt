@@ -61,12 +61,14 @@ class TodoWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val dao = context.todoItemDao()
         val initial = dao.getOpen().first()
+        TodoWidgetDate.refresh()
         provideContent {
             // Collect inside the composition: Glance reuses a live session on update(),
-            // so a one-shot read in provideGlance would go stale.
+            // so a one-shot read in provideGlance would go stale. The same goes for the date.
             val items by dao.getOpen().collectAsState(initial)
+            val today by TodoWidgetDate.today.collectAsState()
             GlanceTheme {
-                WidgetContent(context, items, LocalDate.now())
+                WidgetContent(context, items, today)
             }
         }
     }
