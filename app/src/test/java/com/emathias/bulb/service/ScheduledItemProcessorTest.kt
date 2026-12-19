@@ -154,4 +154,81 @@ class ScheduledItemProcessorTest {
 
         Assert.assertTrue(FakeTodoItemDao.map.isEmpty())
     }
+
+    @Test
+    fun itSkipsOccurrencesBeforeTheDayTheRepeatChanged() = runBlocking {
+        val zone = ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        // Weekly from 8 weeks ago; under this rule the last occurrence was a week ago or less.
+        val item = ScheduledItem(
+            id = Random.nextLong(),
+            title = "weekly",
+            description = "weekly",
+            schedule = Schedule(today.minusWeeks(8).plusDays(1).atStartOfDay(zone), "FREQ=WEEKLY"),
+            rescheduledAt = now,
+        )
+
+        processor.process(item, Instant.MIN, null)
+
+        Assert.assertTrue(FakeTodoItemDao.map.isEmpty())
+    }
+
+    @Test
+    fun itCountsAnOccurrenceOnTheDayTheRepeatChanged() = runBlocking {
+        val zone = ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val item = ScheduledItem(
+            id = Random.nextLong(),
+            title = "weekly",
+            description = "weekly",
+            schedule = Schedule(today.minusWeeks(8).atStartOfDay(zone), "FREQ=WEEKLY"),
+            rescheduledAt = now,
+        )
+
+        processor.process(item, Instant.MIN, null)
+
+        val todo = FakeTodoItemDao.map.values.single()
+        Assert.assertEquals(today, todo.dueDate)
+    }
+
+    @Test
+    fun itDoesNotRepeatTodaysOccurrenceAfterTheRepeatChanges() = runBlocking {
+        val zone = ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val item = ScheduledItem(
+            id = Random.nextLong(),
+            title = "weekly",
+            description = "weekly",
+            schedule = Schedule(today.minusWeeks(8).atStartOfDay(zone), "FREQ=WEEKLY"),
+            rescheduledAt = now,
+        )
+
+        // Today's occurrence was already handled before the edit.
+        processor.process(item, Instant.MIN, today.atStartOfDay(zone).toInstant())
+
+        Assert.assertTrue(FakeTodoItemDao.map.isEmpty())
+    }
+
+    @Test
+    fun itTreatsTheEditDayAsHandledIfAnOccurrenceWasHandledThatDay() = runBlocking {
+        val zone = ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val midnight = today.atStartOfDay(zone)
+        // The new rule's occurrence today is at the current hour, after the old rule's
+        // occurrence that was handled at midnight today.
+        val item = ScheduledItem(
+            id = Random.nextLong(),
+            title = "daily",
+            description = "daily",
+            schedule = Schedule(
+                midnight.minusDays(3).withHour(java.time.ZonedDateTime.now(zone).hour),
+                "FREQ=DAILY",
+            ),
+            rescheduledAt = now,
+        )
+
+        processor.process(item, Instant.MIN, midnight.toInstant())
+
+        Assert.assertTrue(FakeTodoItemDao.map.isEmpty())
+    }
 }

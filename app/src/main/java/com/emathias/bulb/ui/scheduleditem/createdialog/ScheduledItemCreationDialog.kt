@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DatePicker
@@ -53,6 +54,7 @@ import com.emathias.bulb.db.entities.ScheduledItem
 import com.emathias.bulb.model.MonthlyMode
 import com.emathias.bulb.model.RepeatUnit
 import com.emathias.bulb.model.Repetition
+import com.emathias.bulb.model.Schedule
 import com.emathias.bulb.ui.scheduleditem.ScheduledItemEvent.HideEditDialog
 import com.emathias.bulb.ui.scheduleditem.ScheduledItemEvent
 import com.emathias.bulb.ui.scheduleditem.ScheduledItemEvent.CreateItem
@@ -77,31 +79,43 @@ fun ScheduledItemCreationDialog(
     scheduledItem: ScheduledItem? = null,
 ) {
     val isEditing = scheduledItem != null
+    val itemKey = scheduledItem?.id
     val itemZone = scheduledItem?.schedule?.start?.zone ?: ZoneId.systemDefault()
     val initialStartDate = scheduledItem?.schedule?.start?.toLocalDate() ?: LocalDate.now()
     val initialEndDate = scheduledItem?.expiration
         ?.atZone(itemZone)
         ?.toLocalDate()
-    var title by remember(scheduledItem?.id) {
+    // The current repeat as editor choices; null for a one-time item or a rule the editor
+    // can't express, which stays as it is unless the user chooses to replace it.
+    val initialRepetition = remember(itemKey) {
+        scheduledItem?.let { Repetition.fromSchedule(it.schedule) }
+    }
+    val seed = initialRepetition ?: Repetition(unit = RepeatUnit.WEEK)
+    var title by remember(itemKey) {
         mutableStateOf(scheduledItem?.title.orEmpty())
     }
-    var description by remember(scheduledItem?.id) {
+    var description by remember(itemKey) {
         mutableStateOf(scheduledItem?.description.orEmpty())
     }
-    var startDate by remember(scheduledItem?.id) {
+    var startDate by remember(itemKey) {
         mutableStateOf(initialStartDate)
     }
-    var unit by remember { mutableStateOf(RepeatUnit.WEEK) }
-    var intervalText by remember { mutableStateOf("1") }
+    var editingRepeat by remember(itemKey) {
+        mutableStateOf(!isEditing || initialRepetition != null)
+    }
+    var unit by remember(itemKey) { mutableStateOf(seed.unit) }
+    var intervalText by remember(itemKey) { mutableStateOf(seed.interval.toString()) }
     val interval = intervalText.toIntOrNull() ?: 1
     val intervalValid = intervalText.toIntOrNull()?.let { it in 1..99 } == true
-    var weekdays by remember { mutableStateOf(emptySet<DayOfWeek>()) }
-    var monthlyMode by remember { mutableStateOf(MonthlyMode.DAY_OF_MONTH) }
-    var monthDaysText by remember { mutableStateOf("") }
+    var weekdays by remember(itemKey) { mutableStateOf(seed.weekdays) }
+    var monthlyMode by remember(itemKey) { mutableStateOf(seed.monthlyMode) }
+    var monthDaysText by remember(itemKey) {
+        mutableStateOf(Repetition.formatMonthDays(seed.monthDays))
+    }
     val parsedMonthDays = Repetition.parseMonthDays(monthDaysText)
     val monthDaysValid = monthlyMode != MonthlyMode.DAYS_OF_MONTH ||
         unit != RepeatUnit.MONTH || parsedMonthDays != null
-    var endDate by remember(scheduledItem?.id) {
+    var endDate by remember(itemKey) {
         mutableStateOf(initialEndDate)
     }
 
@@ -109,8 +123,48 @@ fun ScheduledItemCreationDialog(
     val endDateChanged = selectedEndDate != initialEndDate
     val endValid = selectedEndDate?.isBefore(startDate) != true &&
         (!endDateChanged || selectedEndDate == null || selectedEndDate.isAfter(LocalDate.now()))
-    val canSubmit = title.isNotBlank() && (isEditing || (intervalValid && monthDaysValid)) && endValid
+    val canSubmitFields = title.isNotBlank() &&
+        (!editingRepeat || (intervalValid && monthDaysValid)) && endValid
     val dismissEvent = if (isEditing) HideEditDialog else HideAddDialog
+
+    // Only the choices that apply to the selected unit, so switching units back and forth
+    // doesn't count as a change.
+    val repetition = Repetition(
+        unit = unit,
+        interval = interval,
+        weekdays = if (unit == RepeatUnit.WEEK) weekdays else emptySet(),
+        monthlyMode = if (unit == RepeatUnit.MONTH) monthlyMode else MonthlyMode.DAY_OF_MONTH,
+        monthDays = if (unit == RepeatUnit.MONTH && monthlyMode == MonthlyMode.DAYS_OF_MONTH) {
+            parsedMonthDays.orEmpty()
+        } else {
+            emptyList()
+        },
+        endDate = endDate,
+    )
+    // Compared by meaning (Schedule.repeatsSameAs), so an equivalent choice (such as specific day 15
+    // instead of "on day 15") isn't treated as a new repeat.
+    val repeatChanged = remember(scheduledItem, editingRepeat, repetition) {
+        scheduledItem != null && editingRepeat &&
+            !scheduledItem.schedule.withRepetition(repetition).repeatsSameAs(scheduledItem.schedule)
+    }
+    // Save whatever the user picked once it differs from what the editor started with, so an
+    // explicit choice is never dropped. Whether it counts as a new repeat (and resets which past
+    // dates count) is decided by Schedule.repeatsSameAs, in ScheduledItem.edited.
+    val repeatEdited = scheduledItem != null && editingRepeat &&
+        repetition.copy(endDate = null) != initialRepetition?.copy(endDate = null)
+    // A repeat that ends before its first matching date has no dates at all; don't save it.
+    val hasDates = remember(scheduledItem, startDate, repetition, repeatEdited, editingRepeat) {
+        when {
+            repetition.endDate == null && editingRepeat -> true
+            scheduledItem == null ->
+                Schedule(startDate.atStartOfDay(itemZone), repetition.toRrule(startDate, itemZone))
+                    .hasOccurrences
+            repeatEdited -> scheduledItem.schedule.withRepetition(repetition).hasOccurrences
+            else -> scheduledItem.schedule.withEndDate(endDate).hasOccurrences
+        }
+    }
+    val endDateDefault = (if (isEditing) maxOf(startDate, LocalDate.now()) else startDate)
+        .plusMonths(1)
 
     Dialog(onDismissRequest = { onEvent(dismissEvent) }) {
         Card(
@@ -154,8 +208,8 @@ fun ScheduledItemCreationDialog(
                     onPick = { startDate = it },
                 )
 
-                if (scheduledItem != null) {
-                    Text("Repeats")
+                Text("Repeats")
+                if (!editingRepeat && scheduledItem != null) {
                     Text(
                         text = RecurrenceFormatter.describe(
                             scheduledItem.schedule,
@@ -163,222 +217,226 @@ fun ScheduledItemCreationDialog(
                         ),
                         style = LocalTextStyle.current,
                     )
-                    if (scheduledItem.repeats) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .toggleable(
-                                    value = endDate != null,
-                                    onValueChange = {
-                                        endDate = if (it) startDate.plusMonths(1) else null
-                                    },
-                                    role = Role.Checkbox,
-                                ),
-                        ) {
-                            Checkbox(checked = endDate != null, onCheckedChange = null)
-                            Text("Ends", modifier = Modifier.padding(start = 8.dp))
-                        }
-                        endDate?.let {
-                            DateField(
-                                "End date",
-                                it,
-                                isError = !endValid,
-                                errorText = when {
-                                    it.isBefore(startDate) -> " (before start)"
-                                    endDateChanged && !it.isAfter(LocalDate.now()) ->
-                                        " (must be in the future)"
-                                    else -> null
-                                },
-                                onPick = { d -> endDate = d },
-                            )
-                        }
-                    }
+                    TextButton(onClick = { editingRepeat = true }) { Text("Change repeat") }
                 } else {
-                    run {
-                        Text("Repeats")
-                        var unitMenuOpen by remember { mutableStateOf(false) }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text("Every")
-                            OutlinedTextField(
-                                value = intervalText,
-                                onValueChange = { intervalText = it.filter(Char::isDigit).take(2) },
-                                singleLine = true,
-                                isError = !intervalValid,
-                                textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.width(64.dp),
-                            )
-                            ExposedDropdownMenuBox(
-                                expanded = unitMenuOpen,
-                                onExpandedChange = { unitMenuOpen = it },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                OutlinedTextField(
-                                    value = unit.label + "s",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    singleLine = true,
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(
-                                            expanded = unitMenuOpen
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                        .widthIn(max = 160.dp),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = unitMenuOpen,
-                                    onDismissRequest = { unitMenuOpen = false },
-                                ) {
-                                    RepeatUnit.values().forEach {
-                                        DropdownMenuItem(
-                                            text = { Text(it.label + "s") },
-                                            onClick = {
-                                                unit = it
-                                                unitMenuOpen = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        when (unit) {
-                            RepeatUnit.WEEK -> {
-                                Text("On")
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    DayOfWeek.values().forEach { day ->
-                                        FilterChip(
-                                            selected = day in weekdays,
-                                            onClick = {
-                                                weekdays = if (day in weekdays) weekdays - day
-                                                else weekdays + day
-                                            },
-                                            label = {
-                                                Text(
-                                                    day.getDisplayName(
-                                                        TextStyle.NARROW,
-                                                        Locale.US
-                                                    )
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
-                                if (weekdays.isEmpty()) {
-                                    Text(
-                                        "Repeats on ${
-                                            startDate.dayOfWeek.getDisplayName(
-                                                TextStyle.FULL,
-                                                Locale.US
-                                            )
-                                        } unless days are selected."
-                                    )
-                                }
-                            }
+                    RepeatEditor(
+                        startDate = startDate,
+                        unit = unit,
+                        onUnitChange = { unit = it },
+                        intervalText = intervalText,
+                        intervalValid = intervalValid,
+                        onIntervalTextChange = { intervalText = it },
+                        weekdays = weekdays,
+                        onWeekdaysChange = { weekdays = it },
+                        monthlyMode = monthlyMode,
+                        onMonthlyModeChange = { monthlyMode = it },
+                        monthDaysText = monthDaysText,
+                        monthDaysValid = monthDaysValid,
+                        onMonthDaysTextChange = { monthDaysText = it },
+                    )
+                    if (repeatChanged) {
+                        Text(
+                            "The new repeat applies from today on. Earlier dates " +
+                                "won't add to-dos.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (isEditing && initialRepetition == null) {
+                        TextButton(onClick = {
+                            editingRepeat = false
+                            endDate = initialEndDate
+                        }) { Text("Keep current repeat") }
+                    }
+                }
 
-                            RepeatUnit.MONTH -> Column {
-                                MonthlyOption(
-                                    "On day ${startDate.dayOfMonth}",
-                                    monthlyMode == MonthlyMode.DAY_OF_MONTH
-                                ) {
-                                    monthlyMode = MonthlyMode.DAY_OF_MONTH
-                                }
-                                MonthlyOption(
-                                    "On the ${Repetition.nthWeekdayLabel(startDate)}",
-                                    monthlyMode == MonthlyMode.NTH_WEEKDAY
-                                ) {
-                                    monthlyMode = MonthlyMode.NTH_WEEKDAY
-                                }
-                                MonthlyOption(
-                                    "On the last day of the month",
-                                    monthlyMode == MonthlyMode.LAST_DAY
-                                ) {
-                                    monthlyMode = MonthlyMode.LAST_DAY
-                                }
-                                MonthlyOption(
-                                    "On specific days",
-                                    monthlyMode == MonthlyMode.DAYS_OF_MONTH
-                                ) {
-                                    monthlyMode = MonthlyMode.DAYS_OF_MONTH
-                                }
-                                if (monthlyMode == MonthlyMode.DAYS_OF_MONTH) {
-                                    OutlinedTextField(
-                                        value = monthDaysText,
-                                        onValueChange = {
-                                            monthDaysText = it.filter { c ->
-                                                c.isDigit() || c in ",- lasLAS"
-                                            }
-                                        },
-                                        singleLine = true,
-                                        isError = !monthDaysValid,
-                                        label = { Text("Days, e.g. 3,5-8,26,last") },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-
-                            else -> Unit
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .toggleable(
-                                    value = endDate != null,
-                                    onValueChange = {
-                                        endDate = if (it) startDate.plusMonths(1) else null
-                                    },
-                                    role = Role.Checkbox,
-                                ),
-                        ) {
-                            Checkbox(checked = endDate != null, onCheckedChange = null)
-                            Text("Ends", modifier = Modifier.padding(start = 8.dp))
-                        }
-                        endDate?.let {
-                            DateField(
-                                "End date",
-                                it,
-                                isError = !endValid,
-                                errorText = when {
-                                    it.isBefore(startDate) -> " (before start)"
-                                    endDateChanged && !it.isAfter(LocalDate.now()) ->
-                                        " (must be in the future)"
-                                    else -> null
+                if (editingRepeat || scheduledItem?.repeats == true) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = endDate != null,
+                                onValueChange = {
+                                    endDate = if (it) endDateDefault else null
                                 },
-                                onPick = { d -> endDate = d },
-                            )
-                        }
+                                role = Role.Checkbox,
+                            ),
+                    ) {
+                        Checkbox(checked = endDate != null, onCheckedChange = null)
+                        Text("Ends", modifier = Modifier.padding(start = 8.dp))
+                    }
+                    endDate?.let {
+                        DateField(
+                            "End date",
+                            it,
+                            isError = !endValid || !hasDates,
+                            errorText = when {
+                                it.isBefore(startDate) -> " (before start)"
+                                endDateChanged && !it.isAfter(LocalDate.now()) ->
+                                    " (must be in the future)"
+                                !hasDates -> " (no repeat dates before this)"
+                                else -> null
+                            },
+                            onPick = { d -> endDate = d },
+                        )
                     }
                 }
 
                 Button(
                     onClick = {
                         if (scheduledItem != null) {
-                            onEvent(UpdateItem(scheduledItem, title, description, endDate))
-                        } else {
-                            val repetition = Repetition(
-                                unit = unit,
-                                interval = interval,
-                                weekdays = weekdays,
-                                monthlyMode = monthlyMode,
-                                monthDays = parsedMonthDays.orEmpty(),
-                                endDate = endDate,
+                            onEvent(
+                                UpdateItem(
+                                    scheduledItem,
+                                    title,
+                                    description,
+                                    endDate,
+                                    repetition.takeIf { repeatEdited },
+                                )
                             )
+                        } else {
                             onEvent(CreateItem(title, description, startDate, repetition))
                         }
                     },
-                    enabled = canSubmit,
+                    enabled = canSubmitFields && hasDates,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
                     Text(if (isEditing) "Save" else "Create")
                 }
             }
         }
+    }
+}
+
+/** Interval, unit and unit-specific choices for a repeat. The end date is handled separately. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun RepeatEditor(
+    startDate: LocalDate,
+    unit: RepeatUnit,
+    onUnitChange: (RepeatUnit) -> Unit,
+    intervalText: String,
+    intervalValid: Boolean,
+    onIntervalTextChange: (String) -> Unit,
+    weekdays: Set<DayOfWeek>,
+    onWeekdaysChange: (Set<DayOfWeek>) -> Unit,
+    monthlyMode: MonthlyMode,
+    onMonthlyModeChange: (MonthlyMode) -> Unit,
+    monthDaysText: String,
+    monthDaysValid: Boolean,
+    onMonthDaysTextChange: (String) -> Unit,
+) {
+    var unitMenuOpen by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Every")
+        OutlinedTextField(
+            value = intervalText,
+            onValueChange = { onIntervalTextChange(it.filter(Char::isDigit).take(2)) },
+            singleLine = true,
+            isError = !intervalValid,
+            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.width(64.dp),
+        )
+        ExposedDropdownMenuBox(
+            expanded = unitMenuOpen,
+            onExpandedChange = { unitMenuOpen = it },
+            modifier = Modifier.weight(1f),
+        ) {
+            OutlinedTextField(
+                value = unit.label + "s",
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                trailingIcon = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitMenuOpen)
+                },
+                modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .widthIn(max = 160.dp),
+            )
+            ExposedDropdownMenu(
+                expanded = unitMenuOpen,
+                onDismissRequest = { unitMenuOpen = false },
+            ) {
+                RepeatUnit.values().forEach {
+                    DropdownMenuItem(
+                        text = { Text(it.label + "s") },
+                        onClick = {
+                            onUnitChange(it)
+                            unitMenuOpen = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+    when (unit) {
+        RepeatUnit.WEEK -> {
+            Text("On")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DayOfWeek.values().forEach { day ->
+                    FilterChip(
+                        selected = day in weekdays,
+                        onClick = {
+                            onWeekdaysChange(if (day in weekdays) weekdays - day else weekdays + day)
+                        },
+                        label = { Text(day.getDisplayName(TextStyle.NARROW, Locale.US)) },
+                    )
+                }
+            }
+            if (weekdays.isEmpty()) {
+                Text(
+                    "Repeats on ${
+                        startDate.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.US)
+                    } unless days are selected."
+                )
+            }
+        }
+
+        RepeatUnit.MONTH -> Column {
+            MonthlyOption(
+                "On day ${startDate.dayOfMonth}",
+                monthlyMode == MonthlyMode.DAY_OF_MONTH
+            ) {
+                onMonthlyModeChange(MonthlyMode.DAY_OF_MONTH)
+            }
+            MonthlyOption(
+                "On the ${Repetition.nthWeekdayLabel(startDate)}",
+                monthlyMode == MonthlyMode.NTH_WEEKDAY
+            ) {
+                onMonthlyModeChange(MonthlyMode.NTH_WEEKDAY)
+            }
+            MonthlyOption(
+                "On the last day of the month",
+                monthlyMode == MonthlyMode.LAST_DAY
+            ) {
+                onMonthlyModeChange(MonthlyMode.LAST_DAY)
+            }
+            MonthlyOption(
+                "On specific days",
+                monthlyMode == MonthlyMode.DAYS_OF_MONTH
+            ) {
+                onMonthlyModeChange(MonthlyMode.DAYS_OF_MONTH)
+            }
+            if (monthlyMode == MonthlyMode.DAYS_OF_MONTH) {
+                OutlinedTextField(
+                    value = monthDaysText,
+                    onValueChange = {
+                        onMonthDaysTextChange(it.filter { c -> c.isDigit() || c in ",- lastLAST" })
+                    },
+                    singleLine = true,
+                    isError = !monthDaysValid,
+                    label = { Text("Days, e.g. 3,5-8,26,last") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        else -> Unit
     }
 }
 

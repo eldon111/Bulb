@@ -71,10 +71,11 @@ class ScheduledItemViewModel(
                 val title = event.title.trim()
                 val description = event.description.trim()
                 scheduledItemDao.update(
-                    event.scheduledItem.copy(
+                    event.scheduledItem.edited(
                         title = title,
                         description = description,
-                        schedule = event.scheduledItem.schedule.withEndDate(event.endDate),
+                        endDate = event.endDate,
+                        repetition = event.repetition,
                     )
                 )
                 todoItemDao.updateOpenContent(event.scheduledItem.id, title, description)

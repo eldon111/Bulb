@@ -66,7 +66,11 @@ class ScheduledItemProcessor @Inject constructor(
         mostRecentProcessTime: Instant?,
     ): Instant? {
         var latest: Instant? = null
-        var cutoff = mostRecentProcessTime?.let { maxOf(since, it) } ?: since
+        var cutoff = listOfNotNull(
+            since,
+            mostRecentProcessTime,
+            rescheduleCutoff(item, mostRecentProcessTime),
+        ).max()
         while (true) {
             val next = findNextProcessTime(item, cutoff, null) ?: return latest
             latest = next
@@ -91,6 +95,22 @@ class ScheduledItemProcessor @Inject constructor(
         }
 
         return nextProcessTime
+    }
+
+    /**
+     * Just before the start of the day the repeat was last changed, so occurrences of the new rule
+     * on that day or later count, and earlier ones (which never applied) don't create to-dos.
+     * If an occurrence was already handled that day, the whole day counts as handled, since
+     * to-dos are per day. Days are in the device's zone, like the to-dos' due dates.
+     */
+    private fun rescheduleCutoff(item: ScheduledItem, mostRecentProcessTime: Instant?): Instant? {
+        val zone = ZoneId.systemDefault()
+        val day = item.rescheduledAt?.atZone(zone)?.toLocalDate() ?: return null
+        val handledThatDay = mostRecentProcessTime
+            ?.takeIf { it != Instant.MIN && it != Instant.MAX }
+            ?.atZone(zone)?.toLocalDate() == day
+        val boundary = if (handledThatDay) day.plusDays(1) else day
+        return boundary.atStartOfDay(zone).toInstant().minusMillis(1)
     }
 
     suspend fun mostRecentlyProcessedAt(item: ScheduledItem): Instant? =
