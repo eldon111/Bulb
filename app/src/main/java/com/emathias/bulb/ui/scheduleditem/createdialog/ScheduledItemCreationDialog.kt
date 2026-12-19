@@ -147,14 +147,19 @@ fun ScheduledItemCreationDialog(
         scheduledItem != null && editingRepeat &&
             !scheduledItem.schedule.withRepetition(repetition).repeatsSameAs(scheduledItem.schedule)
     }
+    // Save whatever the user picked once it differs from what the editor started with, so an
+    // explicit choice is never dropped. Whether it counts as a new repeat (and resets which past
+    // dates count) is decided by the dates it produces, in ScheduledItem.edited.
+    val repeatEdited = scheduledItem != null && editingRepeat &&
+        repetition.copy(endDate = null) != initialRepetition?.copy(endDate = null)
     // A repeat that ends before its first matching date has no dates at all; don't save it.
-    val hasDates = remember(scheduledItem, startDate, repetition, repeatChanged, editingRepeat) {
+    val hasDates = remember(scheduledItem, startDate, repetition, repeatEdited, editingRepeat) {
         when {
             repetition.endDate == null && editingRepeat -> true
             scheduledItem == null ->
                 Schedule(startDate.atStartOfDay(itemZone), repetition.toRrule(startDate, itemZone))
                     .hasOccurrences
-            repeatChanged -> scheduledItem.schedule.withRepetition(repetition).hasOccurrences
+            repeatEdited -> scheduledItem.schedule.withRepetition(repetition).hasOccurrences
             else -> scheduledItem.schedule.withEndDate(endDate).hasOccurrences
         }
     }
@@ -286,7 +291,7 @@ fun ScheduledItemCreationDialog(
                                     title,
                                     description,
                                     endDate,
-                                    repetition.takeIf { repeatChanged },
+                                    repetition.takeIf { repeatEdited },
                                 )
                             )
                         } else {
