@@ -60,6 +60,31 @@ data class Repetition(
         return parts.joinToString(";")
     }
 
+    /**
+     * The same repeat in one canonical form: weekly on just the start's weekday is plain weekly,
+     * and specific day [start day] or [last] is the matching monthly mode.
+     */
+    fun normalized(startDate: LocalDate): Repetition = when (unit) {
+        RepeatUnit.WEEK -> copy(
+            weekdays = if (weekdays == setOf(startDate.dayOfWeek)) emptySet() else weekdays,
+            monthlyMode = MonthlyMode.DAY_OF_MONTH,
+            monthDays = emptyList(),
+        )
+
+        RepeatUnit.MONTH -> when {
+            monthlyMode == MonthlyMode.DAYS_OF_MONTH && monthDays == listOf(startDate.dayOfMonth) ->
+                copy(monthlyMode = MonthlyMode.DAY_OF_MONTH, monthDays = emptyList(), weekdays = emptySet())
+
+            monthlyMode == MonthlyMode.DAYS_OF_MONTH && monthDays == listOf(-1) ->
+                copy(monthlyMode = MonthlyMode.LAST_DAY, monthDays = emptyList(), weekdays = emptySet())
+
+            monthlyMode != MonthlyMode.DAYS_OF_MONTH -> copy(monthDays = emptyList(), weekdays = emptySet())
+            else -> copy(weekdays = emptySet())
+        }
+
+        else -> copy(weekdays = emptySet(), monthlyMode = MonthlyMode.DAY_OF_MONTH, monthDays = emptyList())
+    }
+
     companion object {
         private val UNTIL_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
 

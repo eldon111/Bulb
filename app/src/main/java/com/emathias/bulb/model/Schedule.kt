@@ -83,26 +83,20 @@ data class Schedule(
 
     /**
      * Whether this schedule repeats on the same dates as [other], ignoring when either ends.
-     * Rules written differently can match ("weekly" from a Monday and "weekly on Monday"), so
-     * when the text differs the first [sample] occurrences of each are compared.
+     * Rules match when their text matches, or when both are rules the editor can express and
+     * they mean the same thing ("weekly" from a Monday and "weekly on Monday"). Anything else
+     * counts as different, which only means the change applies from the day of the edit.
      */
-    fun repeatsSameAs(other: Schedule, sample: Int = 400): Boolean {
+    fun repeatsSameAs(other: Schedule): Boolean {
         if (start.toInstant() != other.start.toInstant()) return false
         val ours = repeatRule
         val theirs = other.repeatRule
         if (ours == theirs) return true
         if (ours == null || theirs == null) return false
-        // A sampled prefix can't tell a COUNT limit from no limit, so compare it directly.
-        if (ours.partValue("COUNT") != theirs.partValue("COUNT")) return false
-        val a = parseRule(ours)?.iterator(start.toLibDateTime()) ?: return false
-        val b = parseRule(theirs)?.iterator(other.start.toLibDateTime()) ?: return false
-        repeat(sample) {
-            val aHasNext = a.hasNext()
-            if (aHasNext != b.hasNext()) return false
-            if (!aHasNext) return true
-            if (a.nextMillis() != b.nextMillis()) return false
-        }
-        return true
+        val startDate = start.toLocalDate()
+        val a = Repetition.fromSchedule(this)?.normalized(startDate) ?: return false
+        val b = Repetition.fromSchedule(other)?.normalized(startDate) ?: return false
+        return a.copy(endDate = null) == b.copy(endDate = null)
     }
 
     /**
@@ -194,11 +188,6 @@ data class Schedule(
 
     }
 }
-
-private fun String.partValue(name: String): String? = split(';')
-    .map { it.split('=', limit = 2) }
-    .firstOrNull { it.size == 2 && it[0].trim().equals(name, ignoreCase = true) }
-    ?.get(1)?.trim()
 
 private fun ZonedDateTime.toLibDateTime() = DateTime(
     TimeZone.getTimeZone(zone),

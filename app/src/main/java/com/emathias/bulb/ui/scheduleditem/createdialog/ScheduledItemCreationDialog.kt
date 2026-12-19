@@ -141,7 +141,7 @@ fun ScheduledItemCreationDialog(
         },
         endDate = endDate,
     )
-    // Compared by the dates each rule produces, so an equivalent choice (such as specific day 15
+    // Compared by meaning (Schedule.repeatsSameAs), so an equivalent choice (such as specific day 15
     // instead of "on day 15") isn't treated as a new repeat.
     val repeatChanged = remember(scheduledItem, editingRepeat, repetition) {
         scheduledItem != null && editingRepeat &&
@@ -149,7 +149,7 @@ fun ScheduledItemCreationDialog(
     }
     // Save whatever the user picked once it differs from what the editor started with, so an
     // explicit choice is never dropped. Whether it counts as a new repeat (and resets which past
-    // dates count) is decided by the dates it produces, in ScheduledItem.edited.
+    // dates count) is decided by Schedule.repeatsSameAs, in ScheduledItem.edited.
     val repeatEdited = scheduledItem != null && editingRepeat &&
         repetition.copy(endDate = null) != initialRepetition?.copy(endDate = null)
     // A repeat that ends before its first matching date has no dates at all; don't save it.

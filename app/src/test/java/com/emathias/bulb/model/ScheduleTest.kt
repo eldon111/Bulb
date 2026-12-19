@@ -220,7 +220,7 @@ class ScheduleTest {
     }
 
     @Test
-    fun repeatsSameAs_comparesDatesNotRuleText() {
+    fun repeatsSameAs_comparesMeaningNotRuleText() {
         // Jan 15 2024 is a Monday.
         val start = ZonedDateTime.of(2024, 1, 15, 0, 0, 0, 0, zone)
         fun s(rule: String?) = Schedule(start, rule)
@@ -233,7 +233,13 @@ class ScheduleTest {
         assertFalse(s(null).repeatsSameAs(s("FREQ=DAILY")))
         assertTrue(s(null).repeatsSameAs(s(null)))
         assertFalse(s("FREQ=WEEKLY").repeatsSameAs(s("FREQ=WEEKLY;COUNT=400")))
-        assertTrue(s("FREQ=WEEKLY;COUNT=5").repeatsSameAs(s("COUNT=5;FREQ=WEEKLY;BYDAY=MO")))
+        assertTrue(s("FREQ=MONTHLY;BYMONTHDAY=-1").repeatsSameAs(s("FREQ=MONTHLY;BYMONTHDAY=-1;UNTIL=20300101T000000Z")))
+        // Rules outside the editor's subset only match by text: they could diverge later.
+        assertFalse(
+            s("FREQ=DAILY").repeatsSameAs(
+                s("FREQ=YEARLY;BYYEARDAY=" + (1..365).joinToString(","))
+            )
+        )
     }
 
     @Test
