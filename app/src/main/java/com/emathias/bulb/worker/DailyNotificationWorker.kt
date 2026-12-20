@@ -8,6 +8,7 @@ import com.emathias.bulb.db.dao.TodoItemDao
 import com.emathias.bulb.notification.NotificationHelper
 import com.emathias.bulb.notification.NotificationScheduler
 import com.emathias.bulb.service.ScheduledItemProcessor
+import com.emathias.bulb.widget.refreshTodoWidgets
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.LocalDate
@@ -35,6 +36,9 @@ class DailyNotificationWorker @AssistedInject constructor(
                 else -> return Result.failure()
             }
         } finally {
+            // The date has moved on since the widget last drew, even if processing changed no
+            // to-dos, so redraw it against today's date.
+            runCatching { refreshTodoWidgets(applicationContext) }
             when (action) {
                 NotificationScheduler.ACTION_PROCESS ->
                     notificationScheduler.scheduleProcessing(replace = true)
